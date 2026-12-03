@@ -1,0 +1,29 @@
+{
+  "name": "applypilot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Job-application autofill: a Chrome extension plus a small server on your own computer",
+  "scripts": {
+    "setup": "node server.mjs --setup",
+    "check": "node server.mjs --check",
+    "start": "node server.mjs",
+    "test": "node --test test/server.test.mjs",
+    "test:browser": "node test/browser.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.8.0",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Jiming-C/applypilot.git"
+  },
+  "overrides": {
+    "@stablelib/ed25519": "^2.1.1"
+  }
+}

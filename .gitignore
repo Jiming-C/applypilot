@@ -1,0 +1,12 @@
+# Yours, never committed: your answers, résumé, API key and everything the server saves
+/answers.json
+/profile/
+/api-key.txt
+.env
+.env.*
+/data/
+*.pdf
+
+node_modules/
+.DS_Store
+*.log

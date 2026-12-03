@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "ApplyPilot",
+  "version": "0.1.0",
+  "description": "Fills job applications with your own answers, from a small server on your computer. You review and click Submit.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvcLzY+Ya4aHWLrSwKtVsmU/q9y1r9/CNXRHGOnDzjM1ErI0LD7/9f5Cd2VwTra2oLIixvy+7L2Qr0BjShxAGccjio0ZxMIMIwSGueqoJUUQR5qf1WhmUJ2zu+EtE2BPhn8RVxWFew9wdTv6MKX3qkA5grUhpuslBuO4iZyC+H6jvfv2WF7tjPW8LV+cGHdHXg+MknsYBZXwePHcA9+llFwg5DdAuV2JlZM/AcX1vZUsBsepg+CkMEaHKhvpITgvllVo5liN0dzQUIm1ajGnd6ECyAd2OBfWi84xuhTs7cdMopqheRkaDccJEFdReWHwkcRsN8z93AceqSrsbdf8VsQIDAQAB",
+  "permissions": [
+    "storage",
+    "debugger",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:4777/*",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "ApplyPilot: fill this application (Alt+Shift+F)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "commands": {
+    "fill": {
+      "suggested_key": {
+        "default": "Alt+Shift+F"
+      },
+      "description": "Fill the application on this page"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "panel.js",
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "_note": "A made-up person, to show the format. ApplyPilot never reads this file.",
+  "identity": {
+    "firstName": "Alex",
+    "lastName": "Example",
+    "fullName": "Alex Example",
+    "email": "alex@example.com",
+    "phone": "555-555-0100",
+    "address1": "123 Sample Street",
+    "city": "Austin",
+    "state": "TX",
+    "stateFull": "Texas",
+    "zip": "78701",
+    "county": "Travis",
+    "country": "United States",
+    "locationSearch": "Austin, TX",
+    "linkedin": "https://linkedin.com/in/alex-example",
+    "github": "https://github.com/alex-example",
+    "website": "https://example.com",
+    "languages": "English (native), Spanish (conversational)"
+  },
+  "education": {
+    "school": "University of Example",
+    "schoolShort": "Example U",
+    "degree": "Bachelor's Degree",
+    "major": "Computer Science",
+    "startMonth": "August",
+    "startYear": "2023",
+    "endMonth": "May",
+    "endYear": "2027",
+    "graduation": "May 2027",
+    "gpa": "3.5",
+    "sat": "",
+    "testScores": ""
+  },
+  "workAuth": {
+    "authorized": "Yes",
+    "sponsorship": "No",
+    "citizen": "Yes",
+    "citizenship": "U.S. citizen",
+    "clearance": "None"
+  },
+  "eeo": {
+    "gender": "Female",
+    "hispanic": "No",
+    "race": "White",
+    "veteran": "I am not a protected veteran",
+    "disability": "No, I do not have a disability",
+    "pronouns": "She/Her",
+    "transgender": "I don't wish to answer",
+    "declineOther": "I don't wish to answer"
+  },
+  "prefs": {
+    "howHeard": "Company careers website",
+    "relocate": "Yes",
+    "onsite": "Yes",
+    "considerOtherRoles": "Yes",
+    "newGradStart": "June 2027",
+    "earliestStart": "June 2027",
+    "locationPreference": "Austin or Dallas first, then anywhere in the US",
+    "previouslyEmployed": "No",
+    "over18": "Yes",
+    "nonCompete": "No",
+    "relativeEmployed": "No",
+    "militaryService": "No",
+    "textUpdates": "No",
+    "currentCompany": "Acme",
+    "currentTitle": "Software Engineering Intern",
+    "aiFamiliarity": ""
+  },
+  "comp": {
+    "rule": "If the page shows a pay range, answer with a number inside that range. If it doesn't, leave the question for me."
+  },
+  "policy": {
+    "autoAcknowledgePrivacyNotices": true,
+    "autoAcceptLegalAgreements": false
+  },
+  "files": {
+    "resume": "profile/Alex Example Resume.pdf",
+    "resumePm": "",
+    "transcript": "profile/Alex Example Transcript.pdf"
+  }
+}

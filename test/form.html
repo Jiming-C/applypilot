@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Job Application for Junior Widget Engineer at Fakeco Widgets</title>
+<style>
+  body { margin: 0; background: #fff; color: #1a1d23; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 0 0 64px; padding: 36px 0 60px; }
+  h1 { font-size: 26px; margin: 0; } .sub { color: #667; margin: 0 0 22px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+  .field { margin-bottom: 14px; } label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+  input:not([type=checkbox]):not([type=file]), select, textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #c5cad3; border-radius: 6px; font: inherit; background: #fff; }
+  .check label { font-weight: 400; } button { padding: 10px 18px; border: 0; border-radius: 6px; background: #1a1d23; color: #fff; font: inherit; }
+</style></head><body><main>
+<h1>Junior Widget Engineer</h1><p class="sub">Fakeco Widgets, Austin, TX</p>
+<form id="application_form">
+  <div class="row">
+    <div class="field"><label for="first_name">First Name *</label><input id="first_name" required></div>
+    <div class="field"><label for="last_name">Last Name *</label><input id="last_name" required></div>
+    <div class="field"><label for="email">Email *</label><input id="email" type="email" required></div>
+    <div class="field"><label for="phone">Phone *</label><input id="phone" type="tel" required></div>
+    <div class="field"><label for="resume">Resume/CV *</label><input id="resume" name="resume" type="file" accept=".pdf" required></div>
+    <div class="field"><label for="cover_letter">Cover Letter</label><input id="cover_letter" type="file" accept=".pdf"></div>
+    <div class="field"><label for="linkedin">LinkedIn Profile</label><input id="linkedin"></div>
+    <div class="field"><label for="school">School *</label><input id="school" required></div>
+    <div class="field"><label for="state">State *</label><select id="state" required><option value="">Select...</option><option>CA</option><option>MD</option><option>NY</option><option>TX</option><option>VA</option></select></div>
+    <div class="field"><label for="gender">Gender</label><select id="gender"><option value="">Select...</option><option>Man</option><option>Woman</option><option>Non-binary</option><option>Decline to self-identify</option></select></div>
+  </div>
+  <div class="field"><label for="auth">Are you legally authorized to work in the United States? *</label><select id="auth" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+  <div class="field"><label for="sponsor">Will you now or in the future require visa sponsorship? *</label><select id="sponsor" required><option value="">Select...</option><option>Yes</option><option>No</option></select></div>
+  <div class="field"><label for="why">Why do you want to work here? *</label><textarea id="why" rows="3" required></textarea></div>
+  <fieldset class="check" style="border:0;padding:0;margin:0 0 16px"><legend style="font-weight:600;font-size:14px;padding:0">Agreements</legend><label><input type="checkbox" id="arbitration" name="arbitration" required> I agree to be bound by the arbitration agreement *</label></fieldset>
+  <button type="submit" id="submit">Submit application</button>
+</form></main>
+<script>
+  window.submits = 0;
+  document.getElementById('application_form').addEventListener('submit', (e) => {
+    e.preventDefault(); window.submits++; history.pushState({}, '', location.pathname + '/confirmation');
+    document.body.innerHTML = '<h1>Thank you for applying</h1><p>Your application has been received.</p>';
+  });
+</script></body></html>

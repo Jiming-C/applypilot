@@ -1,0 +1,83 @@
+{
+  "_note": "Fill in what you can, between the quotes. Anything left blank is left for you on the form. answers.example.json shows a filled-in one.",
+  "identity": {
+    "firstName": "",
+    "lastName": "",
+    "fullName": "",
+    "email": "",
+    "phone": "",
+    "address1": "",
+    "city": "",
+    "state": "",
+    "stateFull": "",
+    "zip": "",
+    "county": "",
+    "country": "",
+    "locationSearch": "",
+    "linkedin": "",
+    "github": "",
+    "website": "",
+    "languages": ""
+  },
+  "education": {
+    "school": "",
+    "schoolShort": "",
+    "degree": "",
+    "major": "",
+    "startMonth": "",
+    "startYear": "",
+    "endMonth": "",
+    "endYear": "",
+    "graduation": "",
+    "gpa": "",
+    "sat": "",
+    "testScores": ""
+  },
+  "workAuth": {
+    "authorized": "",
+    "sponsorship": "",
+    "citizen": "",
+    "citizenship": "",
+    "clearance": ""
+  },
+  "eeo": {
+    "gender": "I don't wish to answer",
+    "hispanic": "I don't wish to answer",
+    "race": "I don't wish to answer",
+    "veteran": "I don't wish to answer",
+    "disability": "I don't wish to answer",
+    "pronouns": "",
+    "transgender": "I don't wish to answer",
+    "declineOther": "I don't wish to answer"
+  },
+  "prefs": {
+    "howHeard": "Company careers website",
+    "relocate": "",
+    "onsite": "",
+    "considerOtherRoles": "Yes",
+    "newGradStart": "",
+    "earliestStart": "",
+    "locationPreference": "",
+    "previouslyEmployed": "",
+    "over18": "",
+    "nonCompete": "",
+    "relativeEmployed": "",
+    "militaryService": "",
+    "textUpdates": "No",
+    "currentCompany": "",
+    "currentTitle": "",
+    "aiFamiliarity": ""
+  },
+  "comp": {
+    "rule": "If the page shows a pay range, answer with a number inside that range. If it doesn't, leave the question for me."
+  },
+  "policy": {
+    "autoAcknowledgePrivacyNotices": true,
+    "autoAcceptLegalAgreements": false
+  },
+  "files": {
+    "resume": "",
+    "resumePm": "",
+    "transcript": ""
+  }
+}
