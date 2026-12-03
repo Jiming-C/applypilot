@@ -49,7 +49,10 @@
   // keeps every field and the résumé slot in them). Closed roots, ApplyPilot's own panel among them,
   // stay invisible here. Shadow content comes after the light DOM in deepAll's order.
   const rootOf = (el) => { const r = el?.getRootNode?.(); return r && r.nodeType === 11 && r.host ? r : document; };
-  const hostUp = (n) => n?.parentElement || (n?.parentNode?.nodeType === 11 ? n.parentNode.host || null : null);
+  // Read through the browser's own getters: a form with a box named "parentElement" or "nodeType" hides the real ones.
+  const native = (C, k) => { const g = Object.getOwnPropertyDescriptor(C.prototype, k).get; return (n) => (n ? g.call(n) : null); };
+  const parentEl = native(Node, 'parentElement'), parentNode = native(Node, 'parentNode'), nodeType = native(Node, 'nodeType'), slotOf = native(Element, 'assignedSlot');
+  const hostUp = (n) => parentEl(n) || (nodeType(parentNode(n)) === 11 ? parentNode(n).host || null : null);
   let ROOTS = [], ROOTS_AT = 0;
   function shadowRoots() {
     if (Date.now() - ROOTS_AT < 250) return ROOTS;
@@ -246,12 +249,12 @@
   // What n is drawn inside: the slot it is placed in, its parent, or the web component holding it.
   // assignedSlot is null for closed components, so their slots are looked up the way only extensions can.
   const shownIn = (n) => {
-    if (n.assignedSlot) return n.assignedSlot;
-    let root = null; try { root = n.parentElement && chrome.dom?.openOrClosedShadowRoot(n.parentElement); } catch {}
+    if (slotOf(n)) return slotOf(n);
+    let root = null; try { root = parentEl(n) && chrome.dom?.openOrClosedShadowRoot(parentEl(n)); } catch {}
     return (root && [...root.querySelectorAll('slot')].find((s) => s.assignedElements().includes(n))) || hostUp(n);
   };
   function styleOf(n) {
-    if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return SHOWN_STYLE;
+    if (!n || n === document.documentElement || n === document.body || nodeType(n) !== 1) return SHOWN_STYLE;
     if (STYLE_HIDDEN.has(n)) return STYLE_HIDDEN.get(n);
     const cs = getComputedStyle(n), up = styleOf(shownIn(n));
     let h = up.hidden || !/^(none|inset\(0(px|%)?( 0(px|%)?)*( round .*)?\))?$/.test(cs.clipPath || '') || /^rect/.test(cs.clip) || /opacity\((0|0?\.0\d*|\d(\.\d+)?%)\)/.test(cs.filter);
