@@ -39,6 +39,10 @@ const TRAPS = `<div class="field" style="position:relative;height:1px">.
   <input id="trap_radio" type="radio" name="tr" aria-label="Woman" value="Woman" style="opacity:0;position:absolute"><input type="radio" name="tr" aria-label="Man" value="Man" style="opacity:0;position:absolute">
   <x-box id="trap_host" style="opacity:0;position:absolute"></x-box></div>
   <script>document.getElementById('trap_host').attachShadow({ mode: 'open' }).innerHTML = '<input aria-label="Gender">';</script>
+  <div id="trap_slot"><input id="trap_slotted" aria-label="Gender"></div>
+  <script>document.getElementById('trap_slot').attachShadow({ mode: 'closed' }).innerHTML = '<div style="opacity:0"><slot></slot></div>';</script>
+  <fieldset><legend>Gender identity</legend><label><input type="radio" name="tm" value="Decline"> Decline</label>
+  <label style="opacity:0"><input type="radio" name="tm" value="Woman"> Woman</label></fieldset>
   <fieldset><legend>Are you at least 18 years old?</legend>${['Yes', 'No'].map((v) => `<label><input type="radio" name="adult" id="adult_${v}" value="${v}" style="opacity:0;position:absolute"> ${v}</label> `).join('')}</fieldset>`;
 const asked = [];
 const claude = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
@@ -74,8 +78,8 @@ try {
   for (const [k, v] of Object.entries(want)) check(`${k}: ${JSON.stringify(v)}`, () => assert.equal(got[k], v));
   check('the written answer comes from Claude', () => assert.match(got.why, /billing page that 40 customers used/));
   check('Claude got the résumé text and not the file paths', () => { const sys = asked[0].system.map((s) => s.text).join('\n'); assert.match(sys, /billing page used by 40/); assert.doesNotMatch(sys, /Resume\.pdf/); });
-  for (const [k, v] of Object.entries({ trap_clear: '', trap_faint: '', trap_far: '', trap_select: '', trap_filled: 'x', trap_combo: '', trap_clip: '' })) check(`hidden box left alone: ${k}`, () => assert.equal(got[k], v));
-  const more = await page.evaluate(() => [document.querySelectorAll('[name="tr"]:checked').length, document.getElementById('trap_host').shadowRoot.querySelector('input').value, document.getElementById('adult_Yes').checked]);
+  for (const [k, v] of Object.entries({ trap_clear: '', trap_faint: '', trap_far: '', trap_select: '', trap_filled: 'x', trap_combo: '', trap_clip: '', trap_slotted: '' })) check(`hidden box left alone: ${k}`, () => assert.equal(got[k], v));
+  const more = await page.evaluate(() => [document.querySelectorAll('[name="tr"]:checked, [name="tm"]:checked').length, document.getElementById('trap_host').shadowRoot.querySelector('input').value, document.getElementById('adult_Yes').checked]);
   check('hidden radios and web components are left alone; styled radios with a visible label still work', () => assert.deepEqual(more, [0, '', true]));
   const seen = await page.evaluate(() => document.getElementById('applypilot-report').textContent);
   check('the page only gets counts', () => assert.deepEqual(Object.values(JSON.parse(seen)).map((v) => typeof v), ['number', 'number', 'number', 'number']));

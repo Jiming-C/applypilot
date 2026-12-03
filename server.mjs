@@ -436,10 +436,12 @@ function ruleAnswer(field, A0, opts = {}) {
     if (/resume|cv\b|curriculum/.test(label) || label === 'attach' || /upload/.test(label)) return { file: 'resume' };
     return undefined;
   }
+  // Messages and marketing are the person's choice, whatever words the box uses ("Send me texts about jobs").
+  const optIn = field.type === 'checkbox' && !field.options?.length && (field.optIn || OPT_IN.test(label));
+  if (optIn && !field.legal && !isLegalAck(label)) return { hold: OPT_IN_WHY };
   if (field.type === 'checkbox' && !field.options?.length && (field.legal || ACK.test(label))) {
     if (!field.legal && (ACK_GENERIC.test(label) || ATTESTS_ANSWERS.test(label))) return undefined;
-    if (field.legal || isLegalAck(label)) return legalOn ? { value: 'check', source: 'policy: auto-accept legal agreements' } : { hold: LEGAL_WHY };
-    if (field.optIn || OPT_IN.test(label)) return { hold: OPT_IN_WHY };
+    if (field.legal || isLegalAck(label)) return legalOn && !optIn ? { value: 'check', source: 'policy: auto-accept legal agreements' } : { hold: optIn ? OPT_IN_WHY : LEGAL_WHY };
     return A.policy?.autoAcknowledgePrivacyNotices && PRIVACY_NOTICE.test(label) ? { value: 'check', source: 'policy: auto-acknowledge' } : undefined;
   }
   // Typed signatures (and any field content.js marks legal: true): only with policy.autoAcceptLegalAgreements.

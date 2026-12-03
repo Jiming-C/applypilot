@@ -73,6 +73,10 @@ test('only a plain privacy notice is ticked', () => {
   for (const l of ['I have read the Privacy Policy and agree to the Terms of Service', 'I agree to the privacy policy and certify my answers are true and correct', 'I accept the privacy policy and arbitration agreement',
     'I consent to receive text messages', 'I agree to the privacy policy and to receive marketing emails']) assert.ok(box(l)?.hold, l);
   assert.equal(box('I consent to a background check'), undefined);
+  // Opt-ins wait for the person even without "I agree", and even when legal agreements are accepted automatically.
+  const yes = with_({ policy: { autoAcceptLegalAgreements: true } });
+  for (const l of ['Send me text messages about jobs', 'I agree to receive marketing emails']) assert.ok(S.ruleAnswer({ label: l, type: 'checkbox' }, yes)?.hold, l);
+  assert.equal(S.ruleAnswer({ label: 'I agree to the Terms of Service', type: 'checkbox' }, yes)?.value, 'check');
 });
 
 test('an agreement at the end of a long checkbox label still waits for the person', async () => {
@@ -82,6 +86,8 @@ test('an agreement at the end of a long checkbox label still waits for the perso
   assert.deepEqual(p.needsHuman.map((n) => n.id), ['long']);
   const ads = await plan([{ id: 'ads', label: label.replace('agree to the Terms of Service', 'want to receive text messages'), type: 'checkbox', required: true }]);
   assert.equal(ads.actions.length, 0);
+  const plain = await plan([{ id: 'p', label: `${'Here is some news about our teams. '.repeat(12)}Send me text messages.`, type: 'checkbox', required: true }]);
+  assert.deepEqual(plain.needsHuman.map((n) => n.why), ['messages or marketing: your choice']);
 });
 
 test("boxes the person can't see get no sensitive answers, and no hint of them", async () => {

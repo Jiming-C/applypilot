@@ -243,10 +243,12 @@
   let STYLE_HIDDEN = new Map();
   const SHOWN_STYLE = { hidden: false, opacity: 1 };
   const styleHidden = (n) => { const s = styleOf(n); return s.hidden || s.opacity < 0.1; }; // n or an ancestor makes it invisible
+  // What n is drawn inside: the slot it is placed in, its parent, or the web component holding it.
+  const shownIn = (n) => n.assignedSlot || hostUp(n);
   function styleOf(n) {
     if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return SHOWN_STYLE;
     if (STYLE_HIDDEN.has(n)) return STYLE_HIDDEN.get(n);
-    const cs = getComputedStyle(n), up = styleOf(hostUp(n)); // out of web components too: a hidden one hides what's inside
+    const cs = getComputedStyle(n), up = styleOf(shownIn(n));
     let h = up.hidden || !/^(none|inset\(0(px|%)?( 0(px|%)?)*( round .*)?\))?$/.test(cs.clipPath || '') || /^rect/.test(cs.clip) || /opacity\((0|0?\.0\d*|\d(\.\d+)?%)\)/.test(cs.filter);
     if (!h && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) { const r = n.getBoundingClientRect(); h = (cs.overflowX !== 'visible' && r.width < 2) || (cs.overflowY !== 'visible' && r.height < 2); }
     const s = { hidden: h, opacity: up.opacity * parseFloat(cs.opacity || '1') }; // faint boxes inside faint boxes add up
@@ -257,14 +259,15 @@
     const d = document.documentElement, b = document.body;
     const clipX = [d, b].some((e) => e && /hidden|clip/.test(getComputedStyle(e).overflowX));
     if (r.left + scrollX < (clipX ? innerWidth : Math.max(innerWidth, d.scrollWidth)) && r.top + scrollY < Math.max(innerHeight, d.scrollHeight, b?.scrollHeight || 0)) return false;
-    for (let p = n.parentElement; p && p !== b; p = p.parentElement) { const cs = getComputedStyle(p); if (/auto|scroll/.test(cs.overflowX + cs.overflowY)) return false; }
+    for (let p = shownIn(n); p && p !== b; p = shownIn(p)) { const cs = getComputedStyle(p); if (/auto|scroll/.test(cs.overflowX + cs.overflowY)) return false; }
     return true;
   }
   const onScreen = (n) => {
     if (!n?.isConnected) return false;
     const r = n.getBoundingClientRect();
     if (r.width < 8 || r.height < 8 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || outOfReach(n, r)) return false;
-    return getComputedStyle(n).visibility !== 'hidden' && !styleHidden(n);
+    // checkVisibility also sees through closed web components.
+    return getComputedStyle(n).visibility !== 'hidden' && !styleHidden(n) && n.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false;
   };
   const SHELL = '[class*="field" i], [class*="question" i], [class*="upload" i], fieldset, li';
   // The label or box only vouches for the input when nothing between them hides it. Sites restyle radios,
@@ -279,9 +282,9 @@
     select: (e) => standIn(e) && boxShown(e),
     combobox: (e) => onScreen(e.closest('[class*="select__control"], [class*="select-shell"]')) || (standIn(e) && boxShown(e)),
     file: (e) => onScreen(e.labels?.[0]) || boxShown(e),
-    buttons: boxShown, listbox: boxShown,
   };
-  const perceivable = (f) => (f.group || [f.el]).some((e) => onScreen(e) || !!vouched[f.type]?.(e));
+  // Every option, not just one: a visible "Prefer not to say" must not vouch for hidden ones.
+  const perceivable = (f) => (f.group || [f.el]).every((e) => onScreen(e) || !!vouched[f.type]?.(e));
   function register(f) { f.id = `f${++seq}`; if (!perceivable(f)) f.perceivable = false; FIELDS.set(f.id, f); KNOWN.add(f.el); for (const e of f.group || []) KNOWN.add(e); return f; }
   // A nameless radio's group: the smallest box around it holding other nameless radios.
   function namelessRadios(el) {
