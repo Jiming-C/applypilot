@@ -244,7 +244,12 @@
   const SHOWN_STYLE = { hidden: false, opacity: 1 };
   const styleHidden = (n) => { const s = styleOf(n); return s.hidden || s.opacity < 0.1; }; // n or an ancestor makes it invisible
   // What n is drawn inside: the slot it is placed in, its parent, or the web component holding it.
-  const shownIn = (n) => n.assignedSlot || hostUp(n);
+  // assignedSlot is null for closed components, so their slots are looked up the way only extensions can.
+  const shownIn = (n) => {
+    if (n.assignedSlot) return n.assignedSlot;
+    let root = null; try { root = n.parentElement && chrome.dom?.openOrClosedShadowRoot(n.parentElement); } catch {}
+    return (root && [...root.querySelectorAll('slot')].find((s) => s.assignedElements().includes(n))) || hostUp(n);
+  };
   function styleOf(n) {
     if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return SHOWN_STYLE;
     if (STYLE_HIDDEN.has(n)) return STYLE_HIDDEN.get(n);

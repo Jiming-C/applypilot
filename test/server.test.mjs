@@ -75,7 +75,7 @@ test('only a plain privacy notice is ticked', () => {
   assert.equal(box('I consent to a background check'), undefined);
   // Opt-ins wait for the person even without "I agree", and even when legal agreements are accepted automatically.
   const yes = with_({ policy: { autoAcceptLegalAgreements: true } });
-  for (const l of ['Send me text messages about jobs', 'I agree to receive marketing emails']) assert.ok(S.ruleAnswer({ label: l, type: 'checkbox' }, yes)?.hold, l);
+  for (const l of ['Send me text messages about jobs', 'I agree to receive marketing emails', 'I have answered these questions accurately and consent to marketing emails']) assert.ok(S.ruleAnswer({ label: l, type: 'checkbox' }, yes)?.hold, l);
   assert.equal(S.ruleAnswer({ label: 'I agree to the Terms of Service', type: 'checkbox' }, yes)?.value, 'check');
 });
 
