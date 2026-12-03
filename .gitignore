@@ -5,6 +5,7 @@
 .env
 .env.*
 /data/
+/extension/local-key*
 *.pdf
 
 node_modules/

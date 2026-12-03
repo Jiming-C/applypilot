@@ -4,6 +4,7 @@
 // Trigger: toolbar button, Alt+Shift+F, or from an agent with a signed one-time message made by
 // `node agent-trigger.mjs fill <page URL>` (the background checks it).
 // Result: <script id="applypilot-report" type="application/json" data-status="running|done|error">
+// with counts only, because the page can read it. The full report is in data/last-report.json.
 // Every trigger this page receives ends in that node: a fill report, or status "error" with
 // data-error saying why (bad signature, ApplyPilot reloaded since the page opened, no answer).
 (() => {
@@ -16,7 +17,7 @@
   window.__applypilotAlive = alive;
 
   const IS_TOP = window === window.top;
-  const BUILD = 'share-1'; // bump on edits: shows in the report so agents can tell which code ran
+  const BUILD = '2'; // bump on edits: shows in the report so agents can tell which code ran
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const clean = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const stripReq = (s) => clean(String(s || '').replace(/[*✱]/g, ' ').replace(/\(required\)|\(optional\)/gi, ' '));
@@ -240,25 +241,39 @@
   // radios and react-select keep the real input invisible on purpose. Sent as perceivable:false so the
   // server keeps sensitive answers (EEO, work status, transcript) out of fields nobody can see.
   let STYLE_HIDDEN = new Map();
-  function styleHidden(n) { // n or an ancestor makes it invisible
-    if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return false;
+  const SHOWN_STYLE = { hidden: false, opacity: 1 };
+  const styleHidden = (n) => { const s = styleOf(n); return s.hidden || s.opacity < 0.1; }; // n or an ancestor makes it invisible
+  function styleOf(n) {
+    if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return SHOWN_STYLE;
     if (STYLE_HIDDEN.has(n)) return STYLE_HIDDEN.get(n);
-    const cs = getComputedStyle(n);
-    let h = cs.opacity === '0' || /inset\(50%|circle\(0/.test(cs.clipPath) || cs.clip === 'rect(0px, 0px, 0px, 0px)';
+    const cs = getComputedStyle(n), up = styleOf(n.parentElement);
+    let h = up.hidden || /inset\(50%|circle\(0/.test(cs.clipPath) || cs.clip === 'rect(0px, 0px, 0px, 0px)';
     if (!h && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) { const r = n.getBoundingClientRect(); h = (cs.overflowX !== 'visible' && r.width < 2) || (cs.overflowY !== 'visible' && r.height < 2); }
-    h = h || styleHidden(n.parentElement);
-    STYLE_HIDDEN.set(n, h); return h;
+    const s = { hidden: h, opacity: up.opacity * parseFloat(cs.opacity || '1') }; // faint boxes inside faint boxes add up
+    STYLE_HIDDEN.set(n, s); return s;
+  }
+  // Past the right or bottom edge of everything the page can scroll to, and not inside a scrolling box.
+  function outOfReach(n, r) {
+    const d = document.documentElement, b = document.body;
+    const clipX = [d, b].some((e) => e && /hidden|clip/.test(getComputedStyle(e).overflowX));
+    if (r.left + scrollX < (clipX ? innerWidth : Math.max(innerWidth, d.scrollWidth)) && r.top + scrollY < Math.max(innerHeight, d.scrollHeight, b?.scrollHeight || 0)) return false;
+    for (let p = n.parentElement; p && p !== b; p = p.parentElement) { const cs = getComputedStyle(p); if (/auto|scroll/.test(cs.overflowX + cs.overflowY)) return false; }
+    return true;
   }
   const onScreen = (n) => {
     if (!n?.isConnected) return false;
     const r = n.getBoundingClientRect();
-    if (r.width < 8 || r.height < 8 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
+    if (r.width < 8 || r.height < 8 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || outOfReach(n, r)) return false;
     return getComputedStyle(n).visibility !== 'hidden' && !styleHidden(n);
   };
   const SHELL = '[class*="field" i], [class*="question" i], [class*="upload" i], fieldset, li';
-  // The box only vouches for the input when nothing between them hides it.
-  const perceivable = (f) => (f.group || [f.el]).some((e) => onScreen(e) || onScreen(e.labels?.[0]) ||
-    (!styleHidden(e.parentElement) && onScreen(e.parentElement?.closest(SHELL) || e.parentElement)));
+  // The label or box only vouches for the input when nothing between them hides it. Sites restyle radios,
+  // checkboxes, dropdowns and upload buttons. A real text box is always visible itself, and a hidden native
+  // dropdown has a widget drawn in its place.
+  const STAND_IN = '[role="combobox"], [role="button"], [aria-haspopup], [class*="select" i], [class*="dropdown" i], [class*="chosen" i]';
+  const standIn = (e) => [...(e.parentElement?.querySelectorAll(STAND_IN) || [])].some((x) => x !== e && !x.contains(e) && onScreen(x));
+  const perceivable = (f) => (f.group || [f.el]).some((e) => onScreen(e) || (!['text', 'textarea'].includes(f.type) && (f.type !== 'select' || standIn(e)) &&
+    (onScreen(e.labels?.[0]) || (!styleHidden(e.parentElement) && onScreen(e.parentElement?.closest(SHELL) || e.parentElement)))));
   function register(f) { f.id = `f${++seq}`; if (!perceivable(f)) f.perceivable = false; FIELDS.set(f.id, f); KNOWN.add(f.el); for (const e of f.group || []) KNOWN.add(e); return f; }
   // A nameless radio's group: the smallest box around it holding other nameless radios.
   function namelessRadios(el) {
@@ -449,6 +464,9 @@
     }
     for (const twins of by.values()) {
       if (twins.length < 2) continue;
+      // One box the person can see plus hidden copies of it: not rows. Only the copies are marked.
+      const copies = twins.filter((f) => f.perceivable === false);
+      if (copies.length === twins.length - 1) { for (const f of copies) { f.repeated = true; f.context = `${f.label.slice(0, 90)} 2`; } continue; }
       // Nearest box holding every twin: what sits between it and a field tells the rows apart.
       let top = twins[0].el.parentElement; while (top && !twins.every((t) => top.contains(t.el))) top = top.parentElement;
       const rowBox = (f) => { let r = f.el; for (let n = f.el.parentElement; n && n !== top; n = n.parentElement) { if (twins.some((t) => t !== f && n.contains(t.el))) break; r = n; } return r; };
@@ -995,9 +1013,11 @@
     }
     let moved = 0;
     for (const f of gone) {
-      const list = pool.get(keyOf(f)); if (!list?.length) continue;
+      // Never from a box the person could see onto one they can't.
+      const list = pool.get(keyOf(f))?.filter((n) => f.perceivable === false || n.perceivable !== false); if (!list?.length) continue;
       const nm = nameOf(f), named = nm ? list.findIndex((c) => nameOf(c) === nm) : -1;
-      const [n] = list.splice(named >= 0 ? named : 0, 1);
+      const n = list[named >= 0 ? named : 0], all = pool.get(keyOf(f));
+      all.splice(all.indexOf(n), 1);
       const keep = { id: f.id, options: f.options?.length ? f.options : n.options, uploadedHere: f.uploadedHere };
       for (const k of Object.keys(f)) delete f[k];
       Object.assign(f, n, keep);
@@ -1212,9 +1232,10 @@
     let node = document.getElementById(REPORT_ID);
     if (!node) { node = document.createElement('script'); node.type = 'application/json'; node.id = REPORT_ID; document.documentElement.appendChild(node); }
     const merged = mergedReport();
-    node.textContent = JSON.stringify(merged); node.dataset.status = status; node.dataset.build = BUILD; node.dataset.at = String(Date.now()); if (status === 'running') delete node.dataset.error;
-    // The page can rewrite the DOM copy, so the finished report also goes to the server through the
-    // background (top frame only): agents read that copy.
+    // Counts only: the page can read this node, and the report holds your answers.
+    node.textContent = JSON.stringify(Object.fromEntries(['filled', 'needsHuman', 'errors', 'skipped'].map((k) => [k, merged[k]?.length || 0])));
+    node.dataset.status = status; node.dataset.build = BUILD; node.dataset.at = String(Date.now()); if (status === 'running') delete node.dataset.error;
+    // The full report goes to the server through the background (top frame only): agents read that copy.
     if (status !== 'running' && IS_TOP && session && !LOCAL_PAGE.test(location.hostname)) bg({ type: 'reportDone', report: { ...merged, status, build: BUILD } }).catch(() => {});
   }
   // One fill at a time per page: a second trigger (double Alt+Shift+F, Re-run mid-fill, a repeated

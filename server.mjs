@@ -382,7 +382,13 @@ const ATTESTS_ANSWERS = /answered (these|the|all) (questions|answers)[^.]{0,40}a
 // acknowledgements keep following policy.autoAcknowledgePrivacyNotices.
 const LEGAL_STRONG = /arbitration|\bbe bound\b|\bbinding\b|\be-?sign|signature|\bwaive/;
 const LEGAL_ACK = /agree|terms|certify|attest|accurate|true and correct/;
-const isLegalAck = (label) => LEGAL_STRONG.test(label) || (!/privacy/.test(label) && LEGAL_ACK.test(label));
+// "I agree to the privacy policy" is a notice. "...the privacy policy and the terms of use" is an agreement.
+const LEGAL_MIXED = /\bterms\b|\bconditions\b|agreement|certif|attest|accurate|true and correct|at[- ]will/;
+const isLegalAck = (label) => LEGAL_STRONG.test(label) || (/privacy/.test(label) ? LEGAL_MIXED : LEGAL_ACK).test(label);
+// Only these are ticked as privacy notices. Any other "I consent" or "I acknowledge" box is not.
+const PRIVACY_NOTICE = /privacy|data (protection|processing|collection)|(personal|candidate|applicant|my) (data|information)|gdpr|ccpa/;
+const OPT_IN = /marketing|promotional|newsletter|\bsms\b|text messag|\btexts?\b|whatsapp|talent (community|network|pool)|job alerts|future (job )?(opportunit|opening|position|role)/;
+const OPT_IN_WHY = 'messages or marketing: your choice';
 const SIGNATURE = /^(applicant'?s? |candidate'?s? |your )?(electronic |e-?|digital |typed )?signature\b|\bsign (here|below)\b|type your (full )?(legal )?name (to|as) (sign|your signature)|electronic(ally)? sign/;
 const LEGAL_WHY = 'legal agreement: you check this one';
 const SIGN_WHY = 'signature: you sign this one';
@@ -433,7 +439,8 @@ function ruleAnswer(field, A0, opts = {}) {
   if (field.type === 'checkbox' && !field.options?.length && (field.legal || ACK.test(label))) {
     if (!field.legal && (ACK_GENERIC.test(label) || ATTESTS_ANSWERS.test(label))) return undefined;
     if (field.legal || isLegalAck(label)) return legalOn ? { value: 'check', source: 'policy: auto-accept legal agreements' } : { hold: LEGAL_WHY };
-    return A.policy?.autoAcknowledgePrivacyNotices ? { value: 'check', source: 'policy: auto-acknowledge' } : undefined;
+    if (OPT_IN.test(label)) return { hold: OPT_IN_WHY };
+    return A.policy?.autoAcknowledgePrivacyNotices && PRIVACY_NOTICE.test(label) ? { value: 'check', source: 'policy: auto-acknowledge' } : undefined;
   }
   // Typed signatures (and any field content.js marks legal: true): only with policy.autoAcceptLegalAgreements.
   if (field.legal || (SIGNATURE.test(label) && !/\bdate\b/.test(label))) {
@@ -814,7 +821,7 @@ function saveSnapshot(body) {
 }
 
 // Fill reports, sent by the background worker when a fill session ends. A local agent reads the
-// authoritative copy from disk instead of the page-writable #applypilot-report node.
+// full copy from disk. The #applypilot-report node in the page has only counts.
 const REPORTS = path.join(DATA, 'reports.jsonl');
 const LAST_REPORT = path.join(DATA, 'last-report.json');
 const REPORTS_KEEP = 200;
@@ -849,7 +856,9 @@ function cleanField(f) {
     context: f.context ? String(f.context).slice(0, 100) : undefined,
     rowValues: f.rowValues ? String(f.rowValues).slice(0, 100) : undefined, // page data, for Claude only
     options: Array.isArray(f.options) ? f.options.slice(0, MAX_OPTIONS).map((o) => String(o ?? '').slice(0, 200)) : undefined,
-    legal: f.legal === true ? true : undefined, // content.js: a legal agreement or typed signature (site adapter)
+    // content.js: a legal agreement or typed signature (site adapter). Also a checkbox whose long text turns
+    // into an agreement past the part of the label kept above.
+    legal: f.legal === true || (f.type === 'checkbox' && String(f.label ?? '').length > 300 && isLegalAck(norm(f.label))) ? true : undefined,
   };
 }
 // Fields the user can't see (content.js sends perceivable:false): only plain contact and school
@@ -890,20 +899,21 @@ async function plan(body, deps = {}) {
     // Login / identity codes are the user's to type, never ours.
     if (OTP_LABEL.test(f.label || '')) { skipped.push({ id: f.id, label: f.label, why: 'verification code: you type it' }); continue; }
     if (f.readonly) { (f.required && !f.filled ? needsHuman : skipped).push({ id: f.id, label: f.label, why: 'read-only box: pick it on the page' }); continue; }
+    // A hidden box the page filled itself is never compared with your answers: the result would tell the page about them.
+    if (f.filled && f.type !== 'file' && f.perceivable === false) { skipped.push({ id: f.id, label: f.label, why: 'hidden on the page: left alone' }); continue; }
     if (f.filled && f.type !== 'file') {
       // Prefilled from an old profile (an old address, an old work-authorization answer):
       // when your answers say otherwise, flag it with a one-click fix instead of trusting it.
       const cur = String(f.current || '').trim();
       let want; if (cur && f.type !== 'textarea') { const d = decide(f, host, L, A, now); want = d.lh || d.r; }
       const src = want?.source || '';
-      const visible = f.perceivable !== false; // never rewrite a box the user can't see
       // Name, email and phone come from answers.json: a conflicting prefill (another extension typed half
       // of it) is replaced, and the action says what it replaced.
-      if (visible && want?.value != null && f.type === 'text' && IDENTITY_FIX.test(src) && !OTHER_PERSON.test(norm(f.label)) && !sameAnswer(cur, want.value)) {
+      if (want?.value != null && f.type === 'text' && IDENTITY_FIX.test(src) && !OTHER_PERSON.test(norm(f.label)) && !sameAnswer(cur, want.value)) {
         actions.push({ id: f.id, value: String(want.value), via: 'rule', source: src, replaces: cur.slice(0, 200) }); continue;
       }
       // ...and a profile link left without https:// is completed the same way.
-      if (visible && want?.value != null && f.type === 'text' && LINK_FIX.test(src) && !OTHER_PERSON.test(norm(f.label)) && schemeless(cur, want.value)) {
+      if (want?.value != null && f.type === 'text' && LINK_FIX.test(src) && !OTHER_PERSON.test(norm(f.label)) && schemeless(cur, want.value)) {
         actions.push({ id: f.id, value: String(want.value), via: 'rule', source: src, replaces: cur.slice(0, 200) }); continue;
       }
       if (want?.value != null && !sameAnswer(cur, want.value)) needsHuman.push({ id: f.id, label: f.label, why: `shows "${cur.slice(0, 60)}", your answers say "${String(want.value).slice(0, 60)}"`, fix: String(want.value), source: want.source });
@@ -915,7 +925,8 @@ async function plan(body, deps = {}) {
       const r = ruleAnswer(f, A, { now });
       if (r?.file === 'resume' && !f.filled && (deps.answers || uploadPath('cs', A))) { actions.push({ id: f.id, file: r.file, via: 'rule', source: 'rule: file' }); continue; }
       if (r?.value != null && HIDDEN_OK.test(r.source || '')) { actions.push({ id: f.id, value: r.value, via: 'rule', source: r.source }); continue; }
-      skipped.push({ id: f.id, label: f.label, why: 'hidden on the page: left blank' });
+      // A required one is named, so a box this check got wrong is never missed in silence.
+      (f.required ? needsHuman : skipped).push({ id: f.id, label: f.label, why: 'hidden on the page: left blank' });
       continue;
     }
     const d = f.type !== 'file' ? decide(f, host, L, A, now) : { r: ruleAnswer(f, A, { now }) };
@@ -1071,30 +1082,31 @@ function pickResume(master, kind, companyParam, pick = '') {
 // Fingerprint of the extension files on disk; the extension reloads itself when this changes.
 function extensionVersion() {
   const dir = path.join(HERE, 'extension');
-  return fs.readdirSync(dir).sort().map((f) => { const st = fs.statSync(path.join(dir, f)); return `${f}:${st.size}:${Math.round(st.mtimeMs)}`; }).join('|');
+  return fs.readdirSync(dir).filter((f) => !f.startsWith('local-key')).sort().map((f) => { const st = fs.statSync(path.join(dir, f)); return `${f}:${st.size}:${Math.round(st.mtimeMs)}`; }).join('|');
 }
 
 // ---------- http ----------
-// Only ApplyPilot's own extension may call the server. Its id comes from the "key" in extension/manifest.json
-// (sha256 of that public key, first 32 hex digits, each digit 0-f mapped to a-p), so it is the same on every
-// computer and in every folder. Extra ids can be listed one per line in data/allowed-extensions.
+// Only ApplyPilot's own extension may call the server. Two checks, both needed:
+// - Origin: the extension's id. Websites and other extensions can't fake it, but any program can. It comes
+//   from the "key" in extension/manifest.json (sha256 of that public key, first 32 hex digits, each digit
+//   0-f mapped to a-p), so it is the same on every computer.
+// - A random key made on this computer, in extension/local-key.txt. Only your own account can read the
+//   file; the extension reads it from its own folder. Web pages and other extensions can't.
 function extensionIdFor(dir) {
   const { key } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const hex = crypto.createHash('sha256').update(Buffer.from(key, 'base64')).digest('hex').slice(0, 32);
   return hex.replace(/[0-9a-f]/g, (c) => 'abcdefghijklmnop'[parseInt(c, 16)]);
 }
 const OWN_EXT_ID = (() => { try { return extensionIdFor(path.join(HERE, 'extension')); } catch { return null; } })();
-function allowedExtensionIds() {
-  const ids = new Set(OWN_EXT_ID ? [OWN_EXT_ID] : []);
-  try {
-    for (const line of fs.readFileSync(path.join(DATA, 'allowed-extensions'), 'utf8').split('\n')) {
-      const id = line.trim().replace(/^chrome-extension:\/\//, '').replace(/\/$/, '');
-      if (/^[a-p]{32}$/.test(id)) ids.add(id);
-    }
-  } catch {}
-  return ids;
+const fromExtension = (origin) => !!OWN_EXT_ID && origin === `chrome-extension://${OWN_EXT_ID}`;
+const KEY_FILE = path.join(HERE, 'extension/local-key.txt');
+function localKey() {
+  let k = ''; try { k = fs.readFileSync(KEY_FILE, 'utf8').trim(); } catch {}
+  if (!/^[0-9a-f]{64}$/.test(k)) { k = crypto.randomBytes(32).toString('hex'); writePrivate(KEY_FILE, k + '\n'); }
+  return k;
 }
-const fromExtension = (origin) => typeof origin === 'string' && /^chrome-extension:\/\/[a-p]{32}$/.test(origin) && allowedExtensionIds().has(origin.slice(19));
+const digest = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const hasKey = (req) => crypto.timingSafeEqual(digest(req.headers['x-applypilot-key'] || ''), digest(localKey()));
 // Reject DNS-rebinding (Host must be loopback:PORT).
 const okHost = (host) => host === `127.0.0.1:${PORT}` || host === `localhost:${PORT}`;
 
@@ -1127,9 +1139,10 @@ const server = http.createServer(async (req, res) => {
   if (!allowed && !localHealth) return send(res, 403, { error: 'forbidden origin' });
   const cors = allowed ? origin : undefined;
   if (req.method === 'OPTIONS') {
-    res.writeHead(204, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET,POST', 'access-control-allow-headers': 'content-type', vary: 'origin' });
+    res.writeHead(204, { 'access-control-allow-origin': origin, 'access-control-allow-methods': 'GET,POST', 'access-control-allow-headers': 'content-type, x-applypilot-key', vary: 'origin' });
     return res.end();
   }
+  if (!localHealth && !hasKey(req)) return send(res, 403, { error: 'wrong key: load the extension from the same folder the server runs in' }, cors);
   try {
     if (url.pathname === '/health') return send(res, 200, { ok: true, key: !!process.env.ANTHROPIC_API_KEY, model: MODEL }, cors);
     if (url.pathname === '/token') return send(res, 200, { token: AGENT_TOKEN }, cors);
@@ -1173,7 +1186,7 @@ const server = http.createServer(async (req, res) => {
 export {
   plan, ruleAnswer, chooseOption, guessCompanyRole, cleanRole, noticeOption, weeksUntilStart, learnScopes, learnedAnswer, learn, loadLearned, sameAnswer, autocompleteKey,
   appKey, logApplication, saveReport, saveSnapshot, cleanDashes, learnScope, pickResume,
-  extensionIdFor, allowedExtensionIds, OWN_EXT_ID, answersForClaude, userTurn, server,
+  extensionIdFor, OWN_EXT_ID, localKey, answersForClaude, userTurn, server,
 };
 
 // npm run check: what is set up, what is missing, and how a few common questions would be answered.
@@ -1207,4 +1220,5 @@ server.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? `ApplyPilot can't start: port ${PORT} is already in use. It's probably running already in another window.` : e.message);
   process.exit(1);
 });
+if (IS_MAIN) localKey(); // made before the extension's first request
 if (IS_MAIN) server.listen(PORT, '127.0.0.1', () => console.log(`ApplyPilot server on http://127.0.0.1:${PORT} (API key ${process.env.ANTHROPIC_API_KEY ? 'set' : 'not set: simple fields only'}). Leave this window open; press Ctrl+C to stop.`));

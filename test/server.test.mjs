@@ -67,6 +67,33 @@ test('legal agreements and signatures wait for the person', async () => {
   assert.equal(on.actions.length, 2);
 });
 
+test('only a plain privacy notice is ticked', () => {
+  const box = (label, extra) => S.ruleAnswer({ label, type: 'checkbox', ...extra }, A);
+  for (const l of ['I have read the Privacy Policy', 'I agree to the Privacy Notice', 'I consent to the processing of my personal data']) assert.equal(box(l)?.value, 'check', l);
+  for (const l of ['I have read the Privacy Policy and agree to the Terms of Service', 'I agree to the privacy policy and certify my answers are true and correct', 'I accept the privacy policy and arbitration agreement',
+    'I consent to receive text messages', 'I agree to the privacy policy and to receive marketing emails']) assert.ok(box(l)?.hold, l);
+  assert.equal(box('I consent to a background check'), undefined);
+});
+
+test('an agreement at the end of a long checkbox label still waits for the person', async () => {
+  const label = `I have read the privacy policy. ${'It explains how we use what you send us. '.repeat(9)}I also agree to the Terms of Service.`;
+  const p = await plan([{ id: 'long', label, type: 'checkbox', required: true }]);
+  assert.equal(p.actions.length, 0);
+  assert.deepEqual(p.needsHuman.map((n) => n.id), ['long']);
+});
+
+test("boxes the person can't see get no sensitive answers, and no hint of them", async () => {
+  const hidden = { type: 'text', perceivable: false };
+  const p = await plan([
+    { ...hidden, id: 'a', label: 'Gender' }, { ...hidden, id: 'b', label: 'Gender', filled: true, current: 'x' }, { ...hidden, id: 'c', label: 'Disability status', filled: true, current: 'x' },
+    { ...hidden, id: 'd', label: 'Email', filled: true, current: 'someone@else.example' }, { ...hidden, id: 'e', label: 'Veteran status', required: true }, { id: 'f', label: 'Email', type: 'text' },
+  ]);
+  assert.deepEqual(p.actions.map((a) => a.id), ['f']);
+  assert.deepEqual(p.needsHuman.map((n) => [n.id, n.why]), [['e', 'hidden on the page: left blank']]);
+  const rest = JSON.stringify([p.skipped, p.needsHuman]);
+  for (const v of [A.eeo.gender, A.eeo.disability, A.eeo.veteran, A.identity.email]) assert.ok(!rest.includes(v), v);
+});
+
 test('one-time codes are left alone', async () => {
   const p = await plan([{ id: 'c', label: 'Verification code', type: 'text', required: true }]);
   assert.equal(p.actions.length, 0);
@@ -127,9 +154,13 @@ test('the log: one row per posting, safe to open in a spreadsheet, no test pages
 test('only this extension can talk to the server', async (t) => {
   await new Promise((r) => S.server.listen(4997, '127.0.0.1', r));
   t.after(() => S.server.close());
-  const post = (origin) => fetch('http://127.0.0.1:4997/token', { method: 'POST', headers: origin ? { origin } : {} }).then((r) => r.status);
-  assert.equal(await post('https://evil.example'), 403);
-  assert.equal(await post(`chrome-extension://${'a'.repeat(32)}`), 403);
-  assert.equal(await post(), 403);
-  assert.equal((await fetch('http://127.0.0.1:4997/token', { headers: { origin: `chrome-extension://${S.OWN_EXT_ID}` } })).status, 200);
+  const ext = `chrome-extension://${S.OWN_EXT_ID}`, key = S.localKey();
+  const post = (origin, k) => fetch('http://127.0.0.1:4997/token', { method: 'POST', headers: { ...(origin && { origin }), ...(k && { 'x-applypilot-key': k }) } }).then((r) => r.status);
+  assert.equal(await post('https://evil.example', key), 403);
+  assert.equal(await post(`chrome-extension://${'a'.repeat(32)}`, key), 403);
+  assert.equal(await post(undefined, key), 403);
+  assert.equal(await post(ext), 403, 'the origin alone is not enough');
+  assert.equal(await post(ext, '0'.repeat(64)), 403);
+  assert.equal(await post(ext, key), 200);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(new URL('../extension/local-key.txt', import.meta.url)).mode & 0o077, 0, 'only your account can read the key');
 });

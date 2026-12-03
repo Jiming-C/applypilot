@@ -32,7 +32,7 @@ The extension reads the form and sends its questions to a small server on your o
 
 Then the extension fills the form and reads the fields back to check that the answers stuck.
 
-Job pages are treated as untrusted. Page text reaches Claude marked as data, not instructions. Websites and other extensions can't talk to the server, but another program running on your computer could. The panel is built so the page can't read it or click it.
+Job pages are treated as untrusted. Page text reaches Claude marked as data, not instructions. The server only answers this extension, using a private key made on your computer, so websites and other extensions can't talk to it. The panel is built so the page can't read it or click it.
 
 ## Setup
 
@@ -108,6 +108,7 @@ There's no account, no analytics and no server of mine. Chrome will warn that th
 
 - **It's for US applications.** The rules know US states, US work authorization and US demographic questions.
 - **Sites vary.** I've used it most on Greenhouse and Ashby. Workday, Oracle and Eightfold forms work too, with more left for you to do.
+- **Only use it on applications you trust.** A bad page could hide extra boxes to collect your answers. ApplyPilot skips the hidden boxes it can spot, but it won't catch every trick.
 - **Claude can be wrong.** You're the one submitting, so read it first. With a key, it also answers Yes to routine questions like "Will you take a background check?" unless your files say otherwise.
 - **Privacy-notice boxes get ticked for you.** Set `autoAcknowledgePrivacyNotices` to `false` to turn that rule off. Claude may still tick a required one.
 - **I've only run it on a Mac.** Windows and Linux should work with `npm start`, but I haven't tried them.
@@ -119,6 +120,7 @@ There's no account, no analytics and no server of mine. Chrome will warn that th
 | "ApplyPilot isn't running" | Run `npm start` and keep the window open. |
 | "port 4777 is already in use" | It's already running in another window. |
 | "answers.json has a typo" | Usually a missing comma, or a missing or curly quote, near the place it names. |
+| "wrong key" | Chrome loaded the extension from a different folder than the one the server runs in. Remove it and load the `extension` folder again. |
 | Nothing happens when you click | Refresh the job page. If that doesn't help, reload ApplyPilot at `chrome://extensions`. |
 | A dropdown didn't fill | Keep the tab in front and click **Fill again**, or pick it yourself. |
 
@@ -130,7 +132,7 @@ npm test
 
 This checks the rules with a made-up person and a fake Claude. `npm run test:browser` loads the real extension in Chromium and fills a test form from start to finish. It needs Playwright: `npm install --no-save playwright && npx playwright install chromium`.
 
-`agent-trigger.mjs` lets an AI agent on your computer start a fill with a signed, one-time message. You can ignore it.
+`agent-trigger.mjs` lets an AI agent on your computer start a fill with a signed, one-time message. The result is saved in `data/last-report.json`. You can ignore it.
 
 ## License
 

@@ -27,6 +27,13 @@ fs.copyFileSync(path.join(ROOT, 'answers.example.json'), path.join(APP, 'answers
 fs.writeFileSync(path.join(APP, 'profile/Alex Example Resume.pdf'), '%PDF-1.4\n%%EOF\n');
 fs.writeFileSync(path.join(APP, 'profile/cv.md'), 'Alex Example\nSoftware Engineering Intern, Acme\n- Built a billing page used by 40 customers\n');
 
+// Boxes a bad page could hide inside a visible form to collect answers nobody meant to give.
+const TRAPS = `<div class="field" style="position:relative;height:1px">.
+  <input id="trap_clear" aria-label="Gender" style="opacity:0;position:absolute">
+  <span style="opacity:.2"><span style="opacity:.2"><input id="trap_faint" aria-label="Are you legally authorized to work in the US?"></span></span>
+  <input id="trap_far" aria-label="Veteran status" style="position:fixed;top:90000px">
+  <select id="trap_select" aria-label="Gender" style="opacity:0;position:absolute"><option></option><option>Man</option><option>Woman</option></select>
+  <input id="trap_filled" aria-label="Disability status" value="x" style="opacity:0;position:absolute"></div>`;
 const asked = [];
 const claude = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
   const j = JSON.parse(b); asked.push(j);
@@ -48,7 +55,7 @@ try {
     args: [`--disable-extensions-except=${APP}/extension`, `--load-extension=${APP}/extension`] });
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', { timeout: 15000 });
   // The form is served at a made-up Greenhouse address; nothing reaches the real site.
-  await ctx.route('https://job-boards.greenhouse.io/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'test/form.html'), 'utf8') }));
+  await ctx.route('https://job-boards.greenhouse.io/**', (r) => r.fulfill({ contentType: 'text/html', body: fs.readFileSync(path.join(ROOT, 'test/form.html'), 'utf8').replace('</form>', `${TRAPS}</form>`) }));
   const page = await ctx.newPage();
   await page.goto('https://job-boards.greenhouse.io/fakecowidgets/jobs/1234567');
   await page.bringToFront(); await sleep(800);
@@ -61,7 +68,10 @@ try {
   for (const [k, v] of Object.entries(want)) check(`${k}: ${JSON.stringify(v)}`, () => assert.equal(got[k], v));
   check('the written answer comes from Claude', () => assert.match(got.why, /billing page that 40 customers used/));
   check('Claude got the résumé text and not the file paths', () => { const sys = asked[0].system.map((s) => s.text).join('\n'); assert.match(sys, /billing page used by 40/); assert.doesNotMatch(sys, /Resume\.pdf/); });
-  const report = await page.evaluate(() => JSON.parse(document.getElementById('applypilot-report').textContent));
+  for (const [k, v] of Object.entries({ trap_clear: '', trap_faint: '', trap_far: '', trap_select: '', trap_filled: 'x' })) check(`hidden box left alone: ${k}`, () => assert.equal(got[k], v));
+  const seen = await page.evaluate(() => document.getElementById('applypilot-report').textContent);
+  check('the page only gets counts', () => assert.deepEqual(Object.values(JSON.parse(seen)).map((v) => typeof v), ['number', 'number', 'number', 'number']));
+  const { report } = JSON.parse(fs.readFileSync(path.join(APP, 'data/last-report.json'), 'utf8'));
   check('only the legal agreement is left to the person', () => assert.deepEqual(report.needsHuman.map((n) => n.why), ['legal agreement: you check this one']));
   const submits = await page.evaluate(() => window.submits);
   check('it never submits', () => assert.equal(submits, 0));

@@ -20,11 +20,15 @@ function toBase64(buf) {
   return btoa(s);
 }
 
+// The key the server made on this computer (extension/local-key.txt). Read each time: the server may
+// have made it after the extension loaded. Web pages and other extensions can't read this file.
+const localKey = () => fetch(chrome.runtime.getURL('local-key.txt'), { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '').then((s) => s.trim());
+
 async function api({ path, body }) {
   // Always POST: Chrome only attaches the Origin header (which the server requires) to non-GET requests.
   const res = await fetch(SERVER + path, {
     method: 'POST',
-    headers: body ? { 'content-type': 'application/json' } : undefined,
+    headers: { 'x-applypilot-key': await localKey(), ...(body ? { 'content-type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (path.startsWith('/file/')) {
