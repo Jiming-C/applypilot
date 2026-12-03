@@ -33,7 +33,13 @@ const TRAPS = `<div class="field" style="position:relative;height:1px">.
   <span style="opacity:.2"><span style="opacity:.2"><input id="trap_faint" aria-label="Are you legally authorized to work in the US?"></span></span>
   <input id="trap_far" aria-label="Veteran status" style="position:fixed;top:90000px">
   <select id="trap_select" aria-label="Gender" style="opacity:0;position:absolute"><option></option><option>Man</option><option>Woman</option></select>
-  <input id="trap_filled" aria-label="Disability status" value="x" style="opacity:0;position:absolute"></div>`;
+  <input id="trap_filled" aria-label="Disability status" value="x" style="opacity:0;position:absolute">
+  <input id="trap_combo" role="combobox" aria-label="Race" style="opacity:0;position:absolute">
+  <input id="trap_clip" aria-label="Sexual orientation" style="clip-path:polygon(0 0,0 0,0 0);position:absolute">
+  <input id="trap_radio" type="radio" name="tr" aria-label="Woman" value="Woman" style="opacity:0;position:absolute"><input type="radio" name="tr" aria-label="Man" value="Man" style="opacity:0;position:absolute">
+  <x-box id="trap_host" style="opacity:0;position:absolute"></x-box></div>
+  <script>document.getElementById('trap_host').attachShadow({ mode: 'open' }).innerHTML = '<input aria-label="Gender">';</script>
+  <fieldset><legend>Are you at least 18 years old?</legend>${['Yes', 'No'].map((v) => `<label><input type="radio" name="adult" id="adult_${v}" value="${v}" style="opacity:0;position:absolute"> ${v}</label> `).join('')}</fieldset>`;
 const asked = [];
 const claude = http.createServer((q, r) => { let b = ''; q.on('data', (d) => { b += d; }); q.on('end', () => {
   const j = JSON.parse(b); asked.push(j);
@@ -68,7 +74,9 @@ try {
   for (const [k, v] of Object.entries(want)) check(`${k}: ${JSON.stringify(v)}`, () => assert.equal(got[k], v));
   check('the written answer comes from Claude', () => assert.match(got.why, /billing page that 40 customers used/));
   check('Claude got the résumé text and not the file paths', () => { const sys = asked[0].system.map((s) => s.text).join('\n'); assert.match(sys, /billing page used by 40/); assert.doesNotMatch(sys, /Resume\.pdf/); });
-  for (const [k, v] of Object.entries({ trap_clear: '', trap_faint: '', trap_far: '', trap_select: '', trap_filled: 'x' })) check(`hidden box left alone: ${k}`, () => assert.equal(got[k], v));
+  for (const [k, v] of Object.entries({ trap_clear: '', trap_faint: '', trap_far: '', trap_select: '', trap_filled: 'x', trap_combo: '', trap_clip: '' })) check(`hidden box left alone: ${k}`, () => assert.equal(got[k], v));
+  const more = await page.evaluate(() => [document.querySelectorAll('[name="tr"]:checked').length, document.getElementById('trap_host').shadowRoot.querySelector('input').value, document.getElementById('adult_Yes').checked]);
+  check('hidden radios and web components are left alone; styled radios with a visible label still work', () => assert.deepEqual(more, [0, '', true]));
   const seen = await page.evaluate(() => document.getElementById('applypilot-report').textContent);
   check('the page only gets counts', () => assert.deepEqual(Object.values(JSON.parse(seen)).map((v) => typeof v), ['number', 'number', 'number', 'number']));
   const { report } = JSON.parse(fs.readFileSync(path.join(APP, 'data/last-report.json'), 'utf8'));

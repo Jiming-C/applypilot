@@ -80,6 +80,8 @@ test('an agreement at the end of a long checkbox label still waits for the perso
   const p = await plan([{ id: 'long', label, type: 'checkbox', required: true }]);
   assert.equal(p.actions.length, 0);
   assert.deepEqual(p.needsHuman.map((n) => n.id), ['long']);
+  const ads = await plan([{ id: 'ads', label: label.replace('agree to the Terms of Service', 'want to receive text messages'), type: 'checkbox', required: true }]);
+  assert.equal(ads.actions.length, 0);
 });
 
 test("boxes the person can't see get no sensitive answers, and no hint of them", async () => {

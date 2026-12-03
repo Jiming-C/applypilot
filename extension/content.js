@@ -246,8 +246,8 @@
   function styleOf(n) {
     if (!n || n === document.documentElement || n === document.body || n.nodeType !== 1) return SHOWN_STYLE;
     if (STYLE_HIDDEN.has(n)) return STYLE_HIDDEN.get(n);
-    const cs = getComputedStyle(n), up = styleOf(n.parentElement);
-    let h = up.hidden || /inset\(50%|circle\(0/.test(cs.clipPath) || cs.clip === 'rect(0px, 0px, 0px, 0px)';
+    const cs = getComputedStyle(n), up = styleOf(hostUp(n)); // out of web components too: a hidden one hides what's inside
+    let h = up.hidden || !/^(none|inset\(0(px|%)?( 0(px|%)?)*( round .*)?\))?$/.test(cs.clipPath || '') || /^rect/.test(cs.clip) || /opacity\((0|0?\.0\d*|\d(\.\d+)?%)\)/.test(cs.filter);
     if (!h && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) { const r = n.getBoundingClientRect(); h = (cs.overflowX !== 'visible' && r.width < 2) || (cs.overflowY !== 'visible' && r.height < 2); }
     const s = { hidden: h, opacity: up.opacity * parseFloat(cs.opacity || '1') }; // faint boxes inside faint boxes add up
     STYLE_HIDDEN.set(n, s); return s;
@@ -272,8 +272,16 @@
   // dropdown has a widget drawn in its place.
   const STAND_IN = '[role="combobox"], [role="button"], [aria-haspopup], [class*="select" i], [class*="dropdown" i], [class*="chosen" i]';
   const standIn = (e) => [...(e.parentElement?.querySelectorAll(STAND_IN) || [])].some((x) => x !== e && !x.contains(e) && onScreen(x));
-  const perceivable = (f) => (f.group || [f.el]).some((e) => onScreen(e) || (!['text', 'textarea'].includes(f.type) && (f.type !== 'select' || standIn(e)) &&
-    (onScreen(e.labels?.[0]) || (!styleHidden(e.parentElement) && onScreen(e.parentElement?.closest(SHELL) || e.parentElement)))));
+  const boxShown = (e) => !styleHidden(e.parentElement) && onScreen(e.parentElement?.closest(SHELL) || e.parentElement);
+  const vouched = {
+    // An option's own label is the text its answer is matched to, so seeing the label is seeing the option.
+    radio: (e) => onScreen(ownLabelEl(e)), checkboxes: (e) => onScreen(ownLabelEl(e)), checkbox: (e) => onScreen(ownLabelEl(e)),
+    select: (e) => standIn(e) && boxShown(e),
+    combobox: (e) => onScreen(e.closest('[class*="select__control"], [class*="select-shell"]')) || (standIn(e) && boxShown(e)),
+    file: (e) => onScreen(e.labels?.[0]) || boxShown(e),
+    buttons: boxShown, listbox: boxShown,
+  };
+  const perceivable = (f) => (f.group || [f.el]).some((e) => onScreen(e) || !!vouched[f.type]?.(e));
   function register(f) { f.id = `f${++seq}`; if (!perceivable(f)) f.perceivable = false; FIELDS.set(f.id, f); KNOWN.add(f.el); for (const e of f.group || []) KNOWN.add(e); return f; }
   // A nameless radio's group: the smallest box around it holding other nameless radios.
   function namelessRadios(el) {

@@ -439,7 +439,7 @@ function ruleAnswer(field, A0, opts = {}) {
   if (field.type === 'checkbox' && !field.options?.length && (field.legal || ACK.test(label))) {
     if (!field.legal && (ACK_GENERIC.test(label) || ATTESTS_ANSWERS.test(label))) return undefined;
     if (field.legal || isLegalAck(label)) return legalOn ? { value: 'check', source: 'policy: auto-accept legal agreements' } : { hold: LEGAL_WHY };
-    if (OPT_IN.test(label)) return { hold: OPT_IN_WHY };
+    if (field.optIn || OPT_IN.test(label)) return { hold: OPT_IN_WHY };
     return A.policy?.autoAcknowledgePrivacyNotices && PRIVACY_NOTICE.test(label) ? { value: 'check', source: 'policy: auto-acknowledge' } : undefined;
   }
   // Typed signatures (and any field content.js marks legal: true): only with policy.autoAcceptLegalAgreements.
@@ -859,6 +859,7 @@ function cleanField(f) {
     // content.js: a legal agreement or typed signature (site adapter). Also a checkbox whose long text turns
     // into an agreement past the part of the label kept above.
     legal: f.legal === true || (f.type === 'checkbox' && String(f.label ?? '').length > 300 && isLegalAck(norm(f.label))) ? true : undefined,
+    optIn: f.type === 'checkbox' && OPT_IN.test(norm(f.label)) ? true : undefined, // same: read from the whole label
   };
 }
 // Fields the user can't see (content.js sends perceivable:false): only plain contact and school
@@ -1090,7 +1091,7 @@ function extensionVersion() {
 // - Origin: the extension's id. Websites and other extensions can't fake it, but any program can. It comes
 //   from the "key" in extension/manifest.json (sha256 of that public key, first 32 hex digits, each digit
 //   0-f mapped to a-p), so it is the same on every computer.
-// - A random key made on this computer, in extension/local-key.txt. Only your own account can read the
+// - A random key made on this computer at every start, in extension/local-key.txt. Only your own account can read the
 //   file; the extension reads it from its own folder. Web pages and other extensions can't.
 function extensionIdFor(dir) {
   const { key } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
@@ -1220,5 +1221,7 @@ server.on('error', (e) => {
   console.error(e.code === 'EADDRINUSE' ? `ApplyPilot can't start: port ${PORT} is already in use. It's probably running already in another window.` : e.message);
   process.exit(1);
 });
-if (IS_MAIN) localKey(); // made before the extension's first request
+// A new key at every start, so one that leaked (say, to another program that held this port while the server
+// was off) stops working. Requests read the file each time, so a running server follows it.
+if (IS_MAIN) writePrivate(KEY_FILE, crypto.randomBytes(32).toString('hex') + '\n');
 if (IS_MAIN) server.listen(PORT, '127.0.0.1', () => console.log(`ApplyPilot server on http://127.0.0.1:${PORT} (API key ${process.env.ANTHROPIC_API_KEY ? 'set' : 'not set: simple fields only'}). Leave this window open; press Ctrl+C to stop.`));
